@@ -1,9 +1,6 @@
 import streamlit as st
-import requests
-from bs4 import BeautifulSoup
-import PyPDF2
-import io
-import re
+import json
+import os
 from datetime import datetime, timedelta
 
 # Configuração da Página
@@ -36,7 +33,8 @@ st.markdown("""
         }
         .section-title {
             color: #8b949e; font-size: 0.8rem; text-transform: uppercase; 
-            letter-spacing: 2px; margin-top: 20px; margin-bottom: 10px; border-bottom: 1px solid #30363d; padding-bottom: 5px;
+            letter-spacing: 2px; margin-top: 30px; margin-bottom: 15px; 
+            border-bottom: 1px solid #30363d; padding-bottom: 8px;
         }
     </style>
 """, unsafe_allow_html=True)
@@ -44,43 +42,21 @@ st.markdown("""
 st.title("Madeira Fuel Tracker")
 st.caption("Preços Regulados pelo JORAM • Região Autónoma da Madeira")
 
-# --- LÓGICA DE EXTRAÇÃO JORAM ---
+# --- LÓGICA DE DADOS (Lê o JSON gerado pelo GitHub Actions) ---
 def get_joram_prices():
-    url_base = "https://joram.madeira.gov.pt/joram/2serie/"
-    fallback_prices = {'Unleaded 95': 1.769, 'Road Diesel': 1.919, 'Marked Diesel': 1.472}
+    fallback = {'Unleaded 95': 1.769, 'Road Diesel': 1.919, 'Marked Diesel': 1.472}
     
     try:
-        resp = requests.get(url_base, timeout=15)
-        soup = BeautifulSoup(resp.content, 'html.parser')
-        links = [a for a in soup.find_all('a', href=True) if 'Supl' in a.text and '.pdf' in a['href']]
-        
-        if not links: return fallback_prices
-            
-        pdf_url = f"https://joram.madeira.gov.pt{links[0]['href']}"
-        r_pdf = requests.get(pdf_url, timeout=15)
-        
-        prices = {}
-        try:
-            reader = PyPDF2.PdfReader(io.BytesIO(r_pdf.content))
-            text = "".join([page.extract_text() or "" for page in reader.pages])
-            
-            p95 = re.search(r'Gasolina super sem chumbo IO 95.*?(\d+,\d+)\s€', text)
-            gasoleo = re.search(r'Gasóleo rodoviário.*?(\d+,\d+)\s€', text)
-            marcado = re.search(r'Gasóleo colorido e marcado.*?(\d+,\d+)\s€', text)
-            
-            if p95: prices['Unleaded 95'] = float(p95.group(1).replace(',', '.'))
-            if gasoleo: prices['Road Diesel'] = float(gasoleo.group(1).replace(',', '.'))
-            if marcado: prices['Marked Diesel'] = float(marcado.group(1).replace(',', '.'))
-        except Exception: pass
+        if os.path.exists('prices.json'):
+            with open('prices.json', 'r') as f:
+                data = json.load(f)
+            return data
+    except Exception:
+        pass
+    
+    return fallback
 
-        return prices if len(prices) >= 2 else fallback_prices
-        
-    except Exception: return fallback_prices
-
-# --- LÓGICA ADITIVADOS (DGEG) ---
 def get_additives_prices():
-    # Valores de referência atualizados (média nacional recente)
-    # Em produção real, substituiríamos por chamada à API DGEG quando disponível
     return {
         'Unleaded 95 Additive': 1.829,
         'Unleaded 98': 1.929,
@@ -105,11 +81,12 @@ with col_a:
 with col_b:
     st.metric("Próxima Atualização", get_countdown())
 
-# Preços JORAM
+# Carregar Preços
 prices_joram = get_joram_prices()
 prices_add = get_additives_prices()
 all_prices = {**prices_joram, **prices_add}
 
+# Secção JORAM
 st.markdown('<div class="section-title">Preços Teto Regionais (JORAM)</div>', unsafe_allow_html=True)
 cols = st.columns(3)
 fuels_joram = [('Unleaded 95', 'Gasolina 95'), ('Road Diesel', 'Gasóleo Normal'), ('Marked Diesel', 'Gasóleo Marcado')]
@@ -122,6 +99,7 @@ for i, (key, label) in enumerate(fuels_joram):
         st.caption("Despacho n.º 109/2026 • IVA incluído")
         st.markdown('</div>', unsafe_allow_html=True)
 
+# Secção Aditivados
 st.markdown('<div class="section-title">Combustíveis Aditivados e Premium (Nacional)</div>', unsafe_allow_html=True)
 cols2 = st.columns(3)
 fuels_add = [('Unleaded 95 Additive', 'Gasolina 95 Aditivada'), ('Unleaded 98', 'Gasolina 98'), ('Diesel Additive', 'Gasóleo Aditivado')]
@@ -131,7 +109,7 @@ for i, (key, label) in enumerate(fuels_add):
         st.markdown(f'<div class="metric-card">', unsafe_allow_html=True)
         st.subheader(label)
         st.metric("Preço Médio", f"€{prices_add.get(key, 0):.3f}/L")
-        st.caption("Média Nacional DGEG • Sujeito a variação")
+        st.caption("Média Nacional DGEG • Sujeito a variação diária")
         st.markdown('</div>', unsafe_allow_html=True)
 
 st.divider()
@@ -162,4 +140,4 @@ with col_sim2:
     else:
         st.info("Aguardando carregamento de preços...", icon="ℹ️")
 
-st.caption("Dados JORAM: Scraping automático do Jornal Oficial da RAM. Dados Aditivados: Média Nacional DGEG.")
+st.caption("Dados JORAM: Atualizados automaticamente via GitHub Actions. Dados Aditivados: Média Nacional DGEG.")
