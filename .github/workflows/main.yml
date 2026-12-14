@@ -1,0 +1,65 @@
+name: Update Fuel Prices Weekly
+on:
+  schedule:
+    # Corre todas as sextas-feiras às 23:00 UTC (00:00 WET sábado)
+    - cron: '0 23 * * 5'
+  workflow_dispatch: # Permite correr manualmente para testar
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          
+      - name: Install dependencies
+        run: pip install requests beautifulsoup4 PyPDF2
+        
+      - name: Scrape JORAM and save prices
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python << 'EOF'
+          import requests, re, json, io
+          from bs4 import BeautifulSoup
+          import PyPDF2
+          
+          url = "https://joram.madeira.gov.pt/joram/2serie/"
+          resp = requests.get(url, timeout=15)
+          soup = BeautifulSoup(resp.content, 'html.parser')
+          
+          links = [a for a in soup.find_all('a', href=True) if 'Supl' in a.text and '.pdf' in a['href']]
+          prices = {'Unleaded 95': 1.769, 'Road Diesel': 1.919, 'Marked Diesel': 1.472}
+          
+          if links:
+              pdf_url = f"https://joram.madeira.gov.pt{links[0]['href']}"
+              r_pdf = requests.get(pdf_url, timeout=15)
+              try:
+                  reader = PyPDF2.PdfReader(io.BytesIO(r_pdf.content))
+                  text = "".join([p.extract_text() or "" for p in reader.pages])
+                  
+                  p95 = re.search(r'Gasolina super sem chumbo IO 95.*?(\d+,\d+)\s€', text)
+                  gasoleo = re.search(r'Gasóleo rodoviário.*?(\d+,\d+)\s€', text)
+                  marcado = re.search(r'Gasóleo colorido e marcado.*?(\d+,\d+)\s€', text)
+                  
+                  if p95: prices['Unleaded 95'] = float(p95.group(1).replace(',', '.'))
+                  if gasoleo: prices['Road Diesel'] = float(gasoleo.group(1).replace(',', '.'))
+                  if marcado: prices['Marked Diesel'] = float(marcado.group(1).replace(',', '.'))
+              except: pass
+          
+          with open('prices.json', 'w') as f:
+              json.dump(prices, f)
+          EOF
+          
+      - name: Commit updated prices
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+          git add prices.json
+          git commit -m "Auto-update: Preços JORAM $(date)" || echo "No changes"
+          git push
