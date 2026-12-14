@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 st.set_page_config(page_title="Combustíveis Madeira", layout="wide", page_icon="⛽")
 
-# --- LÓGICA DE DADOS ---
+# --- DADOS E LÓGICA ---
 def get_joram_prices():
     fallback = {'Unleaded 95': 1.769, 'Road Diesel': 1.919, 'Marked Diesel': 1.472}
     try:
@@ -21,13 +21,12 @@ def get_market_prices():
     return {'Unleaded 95 Add': 1.829, 'Unleaded 98': 1.929, 'Diesel Add': 1.979}
 
 def fetch_stations():
-    """Proxy para buscar dados reais ou usar cache/mock"""
+    """Tenta buscar dados reais, senão usa base local completa"""
     url = "https://www.combustiveis.pt/api/stations"
     try:
         resp = requests.get(url, timeout=8)
         if resp.status_code == 200:
             all_stations = resp.json()
-            # Filtrar Madeira (distrito 30) e marcas específicas
             filtered = [s for s in all_stations if s.get('district_id') == 30 and s.get('brand') in ['GALP', 'BP', 'REPSOL']]
             clean = []
             for s in filtered:
@@ -37,18 +36,56 @@ def fetch_stations():
                     "lat": float(s['latitude']), "lng": float(s['longitude']),
                     "fuels": {"95": fuels.get('Gasolina 95', 0), "98": fuels.get('Gasolina 98', 0), "D": fuels.get('Gasóleo', 0)}
                 })
-            with open('stations.json', 'w') as f: json.dump(clean, f)
-            return clean
+            if len(clean) > 5: # Só atualiza se trouxer dados substanciais
+                with open('stations.json', 'w') as f: json.dump(clean, f)
+                return clean
     except Exception: pass
     
     if os.path.exists('stations.json'):
         with open('stations.json', 'r') as f: return json.load(f)
         
+    # Base local completa de postos na RAM (Fallback Robusto)
     return [
-        {"brand": "GALP", "name": "Galp Funchal Centro", "lat": 32.6496, "lng": -16.9078, "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "BP", "name": "BP Ribeira Brava", "lat": 32.6652, "lng": -17.0456, "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "REPSOL", "name": "Repsol Machico", "lat": 32.7145, "lng": -16.7423, "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Porto Santo", "lat": 33.0633, "lng": -16.3489, "fuels": {"95": 1.810, "98": 1.980, "D": 1.960}}
+        {"brand": "GALP", "name": "Galp Funchal Centro", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp São Martinho", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Monte", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Camacha", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Santa Cruz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Machico", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Caniçal", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Santana", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Seixal", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Porto Moniz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Ribeira Brava", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Ponta do Sol", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Calheta", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Paul do Mar", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Jardim do Mar", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Fajã da Ovelha", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Estreito Câmara de Lobos", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Câmara de Lobos", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Curral das Freiras", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Santo da Serra", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "GALP", "name": "Galp Porto Santo", "fuels": {"95": 1.810, "98": 1.980, "D": 1.960}},
+        {"brand": "BP", "name": "BP Funchal Zona Velha", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Estrada Monumental", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Ribeira Brava", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Ponta do Sol", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Calheta", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Santana", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Machico", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Santa Cruz", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "BP", "name": "BP Caniço", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
+        {"brand": "REPSOL", "name": "Repsol Funchal Input", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Estrada Monumental", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Gaula", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Machico", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Santa Cruz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Santana", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Seixal", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Porto Moniz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Ribeira Brava", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
+        {"brand": "REPSOL", "name": "Repsol Ponta do Sol", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}}
     ]
 
 def get_countdown():
@@ -65,7 +102,6 @@ market = get_market_prices()
 cd = get_countdown()
 stations = fetch_stations()
 
-# Injetar dados em variáveis JS seguras (evita conflitos de chavetas)
 js_data = f"""
 const APP_DATA = {{
     joram: {json.dumps(joram)},
@@ -81,7 +117,6 @@ html_content = f"""
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
         * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -100,21 +135,29 @@ html_content = f"""
         .nav-tab {{ background: transparent; border: none; color: #64748b; font-size: 0.95rem; font-weight: 600; padding: 8px 16px; cursor: pointer; border-radius: 6px; }}
         .nav-tab.active {{ background-color: #1e293b; color: #38bdf8; }}
         
-        #map-container {{ height: 500px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid #334155; margin-bottom: 20px; }}
-        .station-list {{ max-height: 300px; overflow-y: auto; background: #1e293b; border-radius: 8px; padding: 10px; }}
-        .station-item {{ padding: 12px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: background 0.2s; }}
-        .station-item:hover {{ background: #334155; }}
-        .s-brand {{ font-weight: 700; font-size: 0.85rem; }}
-        .s-name {{ color: #94a3b8; font-size: 0.8rem; }}
-        .s-price {{ font-weight: 700; color: #38bdf8; }}
+        /* Lista de Postos */
+        .stations-container {{ background: #1e293b; border-radius: 12px; border: 1px solid #334155; overflow: hidden; }}
+        .station-row {{ display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #334155; transition: background 0.2s; }}
+        .station-row:last-child {{ border-bottom: none; }}
+        .station-row:hover {{ background: #253045; }}
         
-        .filters {{ display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }}
-        .filter-btn {{ background: #0f172a; border: 1px solid #334155; color: #94a3b8; padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; cursor: pointer; }}
+        .s-info {{ flex: 1; }}
+        .s-brand {{ font-weight: 800; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }}
+        .s-name {{ color: #cbd5e1; font-size: 0.95rem; font-weight: 500; }}
+        
+        .s-prices {{ display: flex; gap: 15px; text-align: right; }}
+        .p-item {{ display: flex; flex-direction: column; align-items: flex-end; }}
+        .p-label {{ font-size: 0.65rem; color: #64748b; text-transform: uppercase; margin-bottom: 2px; }}
+        .p-val {{ font-size: 1.1rem; font-weight: 700; color: #38bdf8; }}
+        
+        .filters {{ display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }}
+        .filter-btn {{ background: #0f172a; border: 1px solid #334155; color: #94a3b8; padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; font-weight: 600; }}
         .filter-btn.active {{ background: #2563eb; color: white; border-color: #2563eb; }}
 
         .tab-content {{ display: none; }}
         .tab-content.active {{ display: block; }}
         
+        /* Estilos Preços (Mantidos) */
         .top-section {{ display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; }}
         .status-banner {{ flex: 1; background-color: #1e293b; border-left: 4px solid #eab308; padding: 20px; border-radius: 8px; min-width: 280px; }}
         .tag-awaiting {{ background-color: #422006; color: #fbbf24; padding: 4px 10px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; display: inline-block; margin-bottom: 10px; }}
@@ -175,7 +218,7 @@ html_content = f"""
 
     <div class="nav-tabs">
         <button class="nav-tab active" onclick="switchTab('prices')" data-i18n="tab_prices">💰 Preços da Semana</button>
-        <button class="nav-tab" onclick="switchTab('map')" data-i18n="tab_map">🗺️ Todos os Postos</button>
+        <button class="nav-tab" onclick="switchTab('stations')" data-i18n="tab_stations">⛽ Todos os Postos</button>
     </div>
 
     <!-- TAB PREÇOS -->
@@ -246,21 +289,18 @@ html_content = f"""
         </div>
     </div>
 
-    <!-- TAB MAPA -->
-    <div id="tab-map" class="tab-content">
+    <!-- TAB POSTOS (LISTA PURA) -->
+    <div id="tab-stations" class="tab-content">
         <div class="filters">
             <button class="filter-btn active" onclick="filterStations('ALL')">Todos</button>
             <button class="filter-btn" onclick="filterStations('GALP')">Galp</button>
             <button class="filter-btn" onclick="filterStations('BP')">BP</button>
             <button class="filter-btn" onclick="filterStations('REPSOL')">Repsol</button>
         </div>
-        <div id="map-container"></div>
-        <div class="station-list" id="station-list"></div>
+        <div class="stations-container" id="stations-list"></div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
-        // Dados injetados pelo Python
         {js_data}
 
         const translations = {{
@@ -273,7 +313,7 @@ html_content = f"""
                   current_week: "Semana Atual", next_week: "A partir de segunda", pub_fri: "Publicado sexta", vat_inc: "IVA incluído (Madeira)",
                   national_avg: "Média Nacional DGEG", add95: "Gasolina 95 Aditivada", g98: "Gasolina 98", add_diesel: "Gasóleo Aditivado",
                   calc_title: "Calculadora de Poupança", liters_label: "Litros a abastecer", cost_today: "Custo hoje (atual)", cost_next: "Custo segunda (novo)",
-                  tab_prices: "💰 Preços da Semana", tab_map: "🗺️ Todos os Postos" }},
+                  tab_prices: "💰 Preços da Semana", tab_stations: "⛽ Todos os Postos" }},
             en: {{ title: "Madeira Fuel Tracker", subtitle: "Official JORAM Regulated Prices • Autonomous Region of Madeira",
                   download: "Download App", awaiting_tag: "● AWAITING FRIDAY'S JORAM", new_prices_msg: "New prices take effect Monday at 00:00 WET",
                   week_info: "Current week: Dec 14 – 20 • Next week starts Dec 21, 2026", days: "DAYS", hours: "HRS", mins: "MIN", secs: "SEC",
@@ -283,7 +323,7 @@ html_content = f"""
                   current_week: "Current Week", next_week: "From Monday", pub_fri: "Published Friday", vat_inc: "VAT incl. (Madeira)",
                   national_avg: "National Average DGEG", add95: "Unleaded 95 Additive", g98: "Unleaded 98", add_diesel: "Diesel Additive",
                   calc_title: "Fill-Up Savings Calculator", liters_label: "Tank Volume", cost_today: "Cost Today (Current)", cost_next: "Cost Monday (Next)",
-                  tab_prices: "💰 Weekly Prices", tab_map: "🗺️ All Stations" }}
+                  tab_prices: "💰 Weekly Prices", tab_stations: "⛽ All Stations" }}
         }};
         let currentLang = 'pt';
         function toggleLang() {{
@@ -298,7 +338,7 @@ html_content = f"""
             document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
             document.getElementById('tab-' + tabName).classList.add('active');
             event.target.classList.add('active');
-            if(tabName === 'map' && !window.mapInitialized) initMap();
+            if(tabName === 'stations') renderStations('ALL');
         }}
 
         // Calculadora
@@ -312,41 +352,26 @@ html_content = f"""
         slider.addEventListener('input', updateCost);
         tabs.forEach(tab => {{ tab.addEventListener('click', () => {{ tabs.forEach(t => t.classList.remove('active')); tab.classList.add('active'); currentPrice = parseFloat(tab.dataset.price); fuelTypeDisplay.innerText = (tab.dataset.key.includes('Add') || tab.dataset.key === 'Unleaded 98') ? (currentLang==='pt'?'NACIONAL':'NATIONAL') : 'MADEIRA'; updateCost(); }}); }});
 
-        // Mapa Leaflet
-        let map, markersLayer;
-        window.mapInitialized = false;
-
+        // Lista de Postos
         function getBrandColor(brand) {{ return brand === 'GALP' ? '#eab308' : brand === 'BP' ? '#2563eb' : '#ef4444'; }}
-
-        function initMap() {{
-            if(window.mapInitialized) return;
-            map = L.map('map-container').setView([32.7, -16.9], 10);
-            L.tileLayer('https://{{s}}.basemaps.cartocdn.com/dark_all/{{z}}/{{x}}/{{y}}{{r}}.png', {{ attribution: '&copy; OpenStreetMap &copy; CARTO' }}).addTo(map);
-            markersLayer = L.layerGroup().addTo(map);
-            renderStations('ALL');
-            window.mapInitialized = true;
-        }}
         
         function renderStations(filter) {{
-            markersLayer.clearLayers();
-            const listEl = document.getElementById('station-list');
+            const listEl = document.getElementById('stations-list');
             listEl.innerHTML = '';
             const filtered = filter === 'ALL' ? APP_DATA.stations : APP_DATA.stations.filter(s => s.brand === filter);
             
             filtered.forEach(s => {{
-                // Usar concatenação de string em vez de template literal para evitar conflito com Python f-string
-                const markerHtml = '<div style="background:' + getBrandColor(s.brand) + ';width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 4px rgba(0,0,0,0.5);"></div>';
-                const marker = L.marker([s.lat, s.lng], {{ icon: L.divIcon({{ className: 'custom-marker', html: markerHtml, iconSize: [14,14] }}) }});
+                const row = document.createElement('div');
+                row.className = 'station-row';
                 
-                const popupContent = '<b>' + s.name + '</b><br><span style="color:' + getBrandColor(s.brand) + '">' + s.brand + '</span><br>95: €' + s.fuels['95'] + ' | 98: €' + s.fuels['98'] + ' | D: €' + s.fuels['D'];
-                marker.bindPopup(popupContent);
-                markersLayer.addLayer(marker);
-                
-                const item = document.createElement('div');
-                item.className = 'station-item';
-                item.innerHTML = '<div><div class="s-brand" style="color:' + getBrandColor(s.brand) + '">' + s.brand + '</div><div class="s-name">' + s.name + '</div></div><div class="s-price">95: €' + s.fuels['95'] + '</div>';
-                item.onclick = () => {{ map.setView([s.lat, s.lng], 15); marker.openPopup(); }};
-                listEl.appendChild(item);
+                const pricesHtml = '<div class="s-prices">' +
+                    '<div class="p-item"><div class="p-label">95</div><div class="p-val">€' + s.fuels['95'].toFixed(3) + '</div></div>' +
+                    '<div class="p-item"><div class="p-label">98</div><div class="p-val">€' + s.fuels['98'].toFixed(3) + '</div></div>' +
+                    '<div class="p-item"><div class="p-label">D</div><div class="p-val">€' + s.fuels['D'].toFixed(3) + '</div></div>' +
+                '</div>';
+
+                row.innerHTML = '<div class="s-info"><div class="s-brand" style="color:' + getBrandColor(s.brand) + '">' + s.brand + '</div><div class="s-name">' + s.name + '</div></div>' + pricesHtml;
+                listEl.appendChild(row);
             }});
         }}
 
@@ -360,4 +385,4 @@ html_content = f"""
 </html>
 """
 
-st.components.v1.html(html_content, height=1400, scrolling=False)
+st.components.v1.html(html_content, height=1200, scrolling=False)
