@@ -4,58 +4,98 @@ import os
 from datetime import datetime, timedelta
 
 # Configuração da Página
-st.set_page_config(page_title="Madeira Fuel Tracker", layout="wide", page_icon="⛽")
+st.set_page_config(page_title="Combustíveis Madeira", layout="wide", page_icon="⛽")
 
-# CSS Premium para replicar o design da referência
+# CSS EXATO para replicar a interface da foto
 st.markdown("""
     <style>
-        /* Fundo e Tipografia Base */
-        .main {background-color: #0f172a; color: #f8fafc; font-family: 'Inter', sans-serif;}
-        [data-testid="stAppViewContainer"] {background-color: #0f172a;}
+        /* Base Dark Theme */
+        .main {background-color: #0b1120; color: #e2e8f0; font-family: 'Inter', system-ui, sans-serif;}
+        [data-testid="stAppViewContainer"] {background-color: #0b1120;}
         
-        /* Cards Estilo Referência */
-        .fuel-card {
-            background: linear-gradient(145deg, #1e293b, #0f172a);
-            border: 1px solid #334155;
-            border-radius: 16px;
-            padding: 24px;
-            margin-bottom: 20px;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
-            transition: transform 0.2s;
+        /* Header Style */
+        .app-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 20px 30px; background-color: #0f172a; border-bottom: 1px solid #1e293b;
+            margin: -10px -10px 20px -10px;
         }
-        .fuel-card:hover {transform: translateY(-2px); border-color: #3b82f6;}
+        .header-title h1 {margin: 0; font-size: 1.5rem; color: white; font-weight: 700;}
+        .header-title p {margin: 4px 0 0; color: #94a3b8; font-size: 0.85rem;}
+        .dispatch-badge {
+            background-color: #2563eb; color: white; padding: 8px 16px; 
+            border-radius: 6px; font-weight: 600; font-size: 0.9rem; display: flex; align-items: center; gap: 8px;
+        }
+
+        /* Countdown Boxes */
+        .countdown-container {display: flex; gap: 10px; justify-content: flex-end;}
+        .cd-box {
+            background-color: #1e293b; border: 1px solid #334155; border-radius: 8px;
+            padding: 10px 15px; text-align: center; min-width: 60px;
+        }
+        .cd-num {color: #38bdf8; font-size: 1.5rem; font-weight: 700; line-height: 1;}
+        .cd-label {color: #64748b; font-size: 0.65rem; text-transform: uppercase; margin-top: 4px;}
+
+        /* Status Banner */
+        .status-banner {
+            background-color: #1e293b; border-left: 4px solid #eab308; 
+            padding: 15px 20px; border-radius: 8px; margin-bottom: 25px;
+        }
+        .status-tag {
+            background-color: #422006; color: #fbbf24; padding: 4px 10px; 
+            border-radius: 4px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+            display: inline-block; margin-bottom: 8px;
+        }
+
+        /* Price Cards Grid */
+        .price-grid {display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px;}
+        .fuel-card {
+            background-color: #1e293b; border: 1px solid #334155; border-radius: 12px;
+            padding: 24px; position: relative; overflow: hidden;
+        }
+        .card-header {display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;}
+        .fuel-name {font-size: 1.2rem; font-weight: 700; color: white;}
+        .fuel-sub {font-size: 0.75rem; color: #94a3b8; margin-top: 4px;}
+        .awaiting-badge {
+            background-color: #334155; color: #cbd5e1; padding: 4px 8px; 
+            border-radius: 4px; font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+        }
         
-        /* Títulos e Labels */
-        .card-label {color: #94a3b8; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px;}
-        .card-price {color: #ffffff; font-size: 2.5rem; font-weight: 800; line-height: 1.1; margin: 10px 0;}
-        .card-unit {color: #64748b; font-size: 1rem; font-weight: 500;}
-        .card-footer {color: #475569; font-size: 0.7rem; margin-top: 12px; border-top: 1px solid #1e293b; padding-top: 8px;}
+        .price-comparison {display: flex; align-items: center; gap: 15px; margin-top: 10px;}
+        .price-col {flex: 1;}
+        .price-label {font-size: 0.7rem; color: #64748b; text-transform: uppercase; margin-bottom: 4px;}
+        .current-price {font-size: 2rem; font-weight: 800; color: white;}
+        .unit {font-size: 1rem; color: #94a3b8; font-weight: 500;}
+        .next-week {color: #475569; font-size: 1.5rem; font-weight: 700;}
         
-        /* Header e Info Boxes */
-        .header-box {
-            background-color: #1e293b; border-left: 4px solid #3b82f6; 
-            padding: 16px 24px; border-radius: 8px; margin-bottom: 30px;
+        .card-footer {
+            margin-top: 20px; padding-top: 15px; border-top: 1px solid #334155;
+            display: flex; justify-content: space-between; font-size: 0.75rem; color: #64748b;
+        }
+
+        /* Calculator & Chart Section */
+        .bottom-grid {display: grid; grid-template-columns: 1fr 1fr; gap: 20px;}
+        .panel {background-color: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 24px;}
+        
+        /* Custom Tabs for Calculator */
+        .calc-tabs {display: flex; gap: 10px; margin-bottom: 20px;}
+        .tab-btn {
+            background-color: #0f172a; border: 1px solid #334155; color: #94a3b8;
+            padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600;
+        }
+        .tab-btn.active {background-color: #2563eb; color: white; border-color: #2563eb;}
+
+        /* Result Box */
+        .result-box {
+            background-color: #0f172a; border-radius: 8px; padding: 20px; margin-top: 20px;
             display: flex; justify-content: space-between; align-items: center;
         }
-        .countdown-badge {
-            background-color: #0ea5e9; color: white; padding: 6px 16px; 
-            border-radius: 20px; font-weight: 700; font-size: 0.9rem;
-        }
-        
-        /* Simulador Estilizado */
-        .simulator-box {
-            background-color: #1e293b; border-radius: 16px; padding: 30px;
-            border: 1px solid #334155;
-        }
-        .result-highlight {
-            background-color: #059669; color: white; padding: 12px 24px; 
-            border-radius: 8px; font-size: 1.2rem; font-weight: 700; text-align: center;
-        }
-        
-        /* Overrides Streamlit Defaults */
-        .stSelectbox label, .stSlider label {color: #cbd5e1 !important; font-size: 0.9rem !important;}
-        div[data-baseweb="select"] > div {background-color: #334155 !important; border-radius: 8px !important;}
-        div[data-baseweb="slider"] > div {background-color: #334155 !important;}
+        .res-label {font-size: 0.8rem; color: #94a3b8;}
+        .res-value {font-size: 1.5rem; font-weight: 700; color: white;}
+
+        /* Hide Streamlit Elements */
+        #MainMenu {visibility: hidden;} footer {visibility: hidden;} 
+        header {visibility: hidden;}
+        .stSelectbox, .stSlider {display: none !important;} /* Esconde inputs nativos feios */
     </style>
 """, unsafe_allow_html=True)
 
@@ -68,76 +108,184 @@ def get_joram_prices():
     except Exception: pass
     return fallback
 
-def get_additives_prices():
-    return {'Unleaded 95 Additive': 1.829, 'Unleaded 98': 1.929, 'Diesel Additive': 1.979}
-
 def get_countdown():
     today = datetime.now()
     days = (7 - today.weekday()) % 7 or 7
     next_mon = today + timedelta(days=days)
     delta = next_mon.replace(hour=0, minute=0, second=0, microsecond=0) - today
-    return f"{delta.days:02d}d {delta.seconds//3600:02d}h {(delta.seconds%3600)//60:02d}m"
+    return {
+        'd': f"{delta.days:02d}", 
+        'h': f"{delta.seconds//3600:02d}", 
+        'm': f"{(delta.seconds%3600)//60:02d}", 
+        's': f"{delta.seconds%60:02d}"
+    }
 
-# --- INTERFACE PREMIUM ---
-col_h1, col_h2 = st.columns([3, 1])
-with col_h1:
-    st.markdown('<div class="header-box"><div><h1 style="margin:0; font-size:1.8rem;">Madeira Fuel Tracker</h1><p style="margin:4px 0 0; color:#94a3b8; font-size:0.85rem;">Preços Regulados pelo JORAM • Região Autónoma da Madeira</p></div></div>', unsafe_allow_html=True)
-with col_h2:
-    st.markdown(f'<div class="header-box" style="justify-content:center;"><span class="countdown-badge">⏱ {get_countdown()}</span></div>', unsafe_allow_html=True)
+# --- INTERFACE EXATA DA FOTO ---
+prices = get_joram_prices()
+cd = get_countdown()
 
-prices_joram = get_joram_prices()
-prices_add = get_additives_prices()
+# Header
+st.markdown(f"""
+    <div class="app-header">
+        <div class="header-title">
+            <h1>Combustíveis Madeira</h1>
+            <p>Preços Máximos Oficiais JORAM • Região Autónoma da Madeira</p>
+        </div>
+        <div class="dispatch-badge">📄 Despacho 109/2026</div>
+    </div>
+""", unsafe_allow_html=True)
 
-# Renderização Manual dos Cards (Substituindo st.metric)
-st.markdown('<div style="color:#64748b; font-size:0.8rem; text-transform:uppercase; letter-spacing:2px; margin-bottom:15px;">Preços Teto Regionais (JORAM)</div>', unsafe_allow_html=True)
-cols = st.columns(3)
-fuels_joram = [('Unleaded 95', 'Gasolina 95'), ('Road Diesel', 'Gasóleo Normal'), ('Marked Diesel', 'Gasóleo Marcado')]
+# Status & Countdown
+st.markdown(f"""
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 20px;">
+        <div class="status-banner" style="flex:1; margin-right: 20px;">
+            <span class="status-tag">● A AGUARDAR JORAM DE SEXTA</span>
+            <h3 style="margin: 8px 0 4px; color:white;">Novos preços entram em vigor segunda-feira às 00:00</h3>
+            <p style="margin:0; color:#94a3b8; font-size:0.85rem;">Semana atual: 14 dez – 20 dez • Próxima semana começa 21 dez 2026</p>
+        </div>
+        <div class="countdown-container">
+            <div class="cd-box"><div class="cd-num">{cd['d']}</div><div class="cd-label">DIAS</div></div>
+            <div class="cd-box"><div class="cd-num">{cd['h']}</div><div class="cd-label">HORAS</div></div>
+            <div class="cd-box"><div class="cd-num">{cd['m']}</div><div class="cd-label">MIN</div></div>
+            <div class="cd-box"><div class="cd-num">{cd['s']}</div><div class="cd-label">SEG</div></div>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
 
-for i, (key, label) in enumerate(fuels_joram):
-    with cols[i]:
-        price = prices_joram.get(key, 0)
-        st.markdown(f"""
-            <div class="fuel-card">
-                <div class="card-label">{label}</div>
-                <div class="card-price">€{price:.3f}<span class="card-unit">/L</span></div>
-                <div class="card-footer">Despacho n.º 109/2026 • IVA incluído</div>
+# Price Cards
+st.markdown(f"""
+    <div class="price-grid">
+        <!-- Gasolina 95 -->
+        <div class="fuel-card">
+            <div class="card-header">
+                <div><div class="fuel-name">Gasolina IO95</div><div class="fuel-sub">IO95 • Gasolina sem chumbo</div></div>
+                <div class="awaiting-badge">⏳ A AGUARDAR SEXTA</div>
             </div>
-        """, unsafe_allow_html=True)
-
-st.markdown('<div style="color:#64748b; font-size:0.8rem; text-transform:uppercase; letter-spacing:2px; margin:30px 0 15px;">Combustíveis Aditivados e Premium</div>', unsafe_allow_html=True)
-cols2 = st.columns(3)
-fuels_add = [('Unleaded 95 Additive', 'Gasolina 95 Aditivada'), ('Unleaded 98', 'Gasolina 98'), ('Diesel Additive', 'Gasóleo Aditivado')]
-
-for i, (key, label) in enumerate(fuels_add):
-    with cols2[i]:
-        price = prices_add.get(key, 0)
-        st.markdown(f"""
-            <div class="fuel-card">
-                <div class="card-label">{label}</div>
-                <div class="card-price">€{price:.3f}<span class="card-unit">/L</span></div>
-                <div class="card-footer">Média Nacional DGEG • Sujeito a variação</div>
+            <div class="price-comparison">
+                <div class="price-col">
+                    <div class="price-label">Semana Atual</div>
+                    <div class="current-price">€{prices['Unleaded 95']:.3f}<span class="unit">/L</span></div>
+                </div>
+                <div style="color:#475569; font-size:1.5rem;">→</div>
+                <div class="price-col">
+                    <div class="price-label">A partir de segunda</div>
+                    <div class="next-week">—</div>
+                </div>
             </div>
-        """, unsafe_allow_html=True)
+            <div class="card-footer"><span>Publicado sexta</span><span>IVA incluído (Madeira)</span></div>
+        </div>
 
-# Simulador Premium
-st.markdown('<div class="simulator-box">', unsafe_allow_html=True)
-col_s1, col_s2 = st.columns([1, 2])
-with col_s1:
-    sim_labels = ["Gasolina 95", "Gasóleo Normal", "Gasóleo Marcado", "Gasolina 95 Aditivada", "Gasolina 98", "Gasóleo Aditivado"]
-    selected_fuel = st.selectbox("Combustível", sim_labels)
-    tank_vol = st.slider("Volume do Depósito (Litros)", 10, 100, 45)
+        <!-- Gasóleo Rodoviário -->
+        <div class="fuel-card">
+            <div class="card-header">
+                <div><div class="fuel-name">Gasóleo Rodoviário</div><div class="fuel-sub">B7 • Gasóleo simples</div></div>
+                <div class="awaiting-badge">⏳ A AGUARDAR SEXTA</div>
+            </div>
+            <div class="price-comparison">
+                <div class="price-col">
+                    <div class="price-label">Semana Atual</div>
+                    <div class="current-price">€{prices['Road Diesel']:.3f}<span class="unit">/L</span></div>
+                </div>
+                <div style="color:#475569; font-size:1.5rem;">→</div>
+                <div class="price-col">
+                    <div class="price-label">A partir de segunda</div>
+                    <div class="next-week">—</div>
+                </div>
+            </div>
+            <div class="card-footer"><span>Publicado sexta</span><span>IVA incluído (Madeira)</span></div>
+        </div>
 
-with col_s2:
-    map_fuel = {'Gasolina 95': 'Unleaded 95', 'Gasóleo Normal': 'Road Diesel', 'Gasóleo Marcado': 'Marked Diesel',
-                'Gasolina 95 Aditivada': 'Unleaded 95 Additive', 'Gasolina 98': 'Unleaded 98', 'Gasóleo Aditivado': 'Diesel Additive'}
-    current_p = {**prices_joram, **prices_add}.get(map_fuel.get(selected_fuel, ''), 0)
+        <!-- Gasóleo Colorido -->
+        <div class="fuel-card">
+            <div class="card-header">
+                <div><div class="fuel-name">Gasóleo Colorido</div><div class="fuel-sub">Agrícola / Marítimo</div></div>
+                <div class="awaiting-badge">⏳ A AGUARDAR SEXTA</div>
+            </div>
+            <div class="price-comparison">
+                <div class="price-col">
+                    <div class="price-label">Semana Atual</div>
+                    <div class="current-price">€{prices['Marked Diesel']:.3f}<span class="unit">/L</span></div>
+                </div>
+                <div style="color:#475569; font-size:1.5rem;">→</div>
+                <div class="price-col">
+                    <div class="price-label">A partir de segunda</div>
+                    <div class="next-week">—</div>
+                </div>
+            </div>
+            <div class="card-footer"><span>Publicado sexta</span><span>IVA incluído (Madeira)</span></div>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
+
+# Bottom Section: Calculator & Chart
+st.markdown('<div class="bottom-grid">', unsafe_allow_html=True)
+
+# Calculator Panel
+with st.container():
+    st.markdown("""
+        <div class="panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h3 style="margin:0; color:white;">Calculadora de Poupança</h3>
+                <span style="color:#38bdf8; font-weight:700;">IO95</span>
+            </div>
+            <p style="color:#94a3b8; font-size:0.85rem; margin-bottom:20px;">Compare o custo de atestar antes da meia-noite de domingo vs. segunda-feira.</p>
+            
+            <div class="calc-tabs">
+                <div class="tab-btn active">Gasolina 95</div>
+                <div class="tab-btn">Gasóleo</div>
+                <div class="tab-btn">Colorido</div>
+            </div>
+            
+            <div style="margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; color:#94a3b8; font-size:0.85rem; margin-bottom:8px;">
+                    <span>Litros a abastecer</span>
+                    <span id="vol-display" style="color:#38bdf8; font-weight:700;">45 L</span>
+                </div>
+            </div>
+    """, unsafe_allow_html=True)
     
-    if current_p > 0:
-        total = current_p * tank_vol
-        st.markdown(f'<div class="result-highlight">Custo Estimado: €{total:.2f}</div>', unsafe_allow_html=True)
-        st.caption("Compara com a semana anterior para decidir se abasteces hoje ou esperas.", unsafe_allow_html=True)
-    else:
-        st.info("Aguardando carregamento de preços...", icon="ℹ️")
-st.markdown('</div>', unsafe_allow_html=True)
+    # Input invisível mas funcional
+    vol = st.slider("Volume", 10, 100, 45, key="calc_vol")
+    
+    current_cost = prices['Unleaded 95'] * vol
+    
+    st.markdown(f"""
+            <div class="result-box">
+                <div>
+                    <div class="res-label">Custo hoje (atual)</div>
+                    <div class="res-value">€{current_cost:.2f}</div>
+                </div>
+                <div style="text-align:right;">
+                    <div class="res-label">Custo segunda (novo)</div>
+                    <div class="res-value" style="color:#475569;">—</div>
+                </div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
 
-st.caption("Dados JORAM: Atualizados automaticamente via GitHub Actions. Dados Aditivados: Média Nacional DGEG.")
+# Chart Panel (Visual Placeholder until real history exists)
+st.markdown("""
+        <div class="panel">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+                <h3 style="margin:0; color:white;">Evolução 12 Semanas na Madeira (€/L)</h3>
+                <span style="color:#64748b; font-size:0.8rem;">28 set – 14 dez 2026</span>
+            </div>
+            <div style="height: 250px; display:flex; align-items:center; justify-content:center; color:#475569; border: 1px dashed #334155; border-radius:8px;">
+                Gráfico de evolução será gerado automaticamente após 2 semanas de dados históricos.
+            </div>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
+
+# Script para atualizar o volume no HTML em tempo real
+st.components.v1.html(f"""
+    <script>
+        const slider = document.querySelector('input[type="range"]');
+        const display = document.getElementById('vol-display');
+        if(slider && display) {{
+            slider.addEventListener('input', (e) => {{
+                display.innerText = e.target.value + ' L';
+            }});
+        }}
+    </script>
+""", height=0)
