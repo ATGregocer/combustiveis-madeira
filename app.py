@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 st.set_page_config(page_title="Combustíveis Madeira", layout="wide", page_icon="⛽")
 
-# --- DADOS E LÓGICA ---
+# --- LÓGICA DE DADOS ---
 def get_joram_prices():
     fallback = {'Unleaded 95': 1.769, 'Road Diesel': 1.919, 'Marked Diesel': 1.472}
     try:
@@ -21,71 +21,104 @@ def get_market_prices():
     return {'Unleaded 95 Add': 1.829, 'Unleaded 98': 1.929, 'Diesel Add': 1.979}
 
 def fetch_stations():
-    """Tenta buscar dados reais, senão usa base local completa"""
+    """Proxy para API externa com fallback para base local exaustiva"""
     url = "https://www.combustiveis.pt/api/stations"
     try:
         resp = requests.get(url, timeout=8)
         if resp.status_code == 200:
             all_stations = resp.json()
+            # Filtrar Madeira (distrito 30) e marcas alvo
             filtered = [s for s in all_stations if s.get('district_id') == 30 and s.get('brand') in ['GALP', 'BP', 'REPSOL']]
             clean = []
             for s in filtered:
                 fuels = {f['fuel']: f['price'] for f in s.get('fuels', [])}
                 clean.append({
                     "brand": s['brand'], "name": s['name'],
-                    "lat": float(s['latitude']), "lng": float(s['longitude']),
                     "fuels": {"95": fuels.get('Gasolina 95', 0), "98": fuels.get('Gasolina 98', 0), "D": fuels.get('Gasóleo', 0)}
                 })
-            if len(clean) > 5: # Só atualiza se trouxer dados substanciais
+            # Só atualiza cache se trouxer volume significativo de dados
+            if len(clean) > 10:
                 with open('stations.json', 'w') as f: json.dump(clean, f)
                 return clean
     except Exception: pass
     
+    # Fallback: Base local exaustiva da RAM
     if os.path.exists('stations.json'):
         with open('stations.json', 'r') as f: return json.load(f)
         
-    # Base local completa de postos na RAM (Fallback Robusto)
+    # Lista completa de postos na RAM (Despacho 109/2026 como referência de preço)
+    p95, p98, pd = 1.769, 1.929, 1.919
+    bp95, bp98, bpd = 1.775, 1.935, 1.925
+    ps95, ps98, psd = 1.810, 1.980, 1.960 # Porto Santo
+    
     return [
-        {"brand": "GALP", "name": "Galp Funchal Centro", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp São Martinho", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Monte", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Camacha", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Santa Cruz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Machico", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Caniçal", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Santana", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Seixal", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Porto Moniz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Ribeira Brava", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Ponta do Sol", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Calheta", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Paul do Mar", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Jardim do Mar", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Fajã da Ovelha", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Estreito Câmara de Lobos", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Câmara de Lobos", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Curral das Freiras", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Santo da Serra", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "GALP", "name": "Galp Porto Santo", "fuels": {"95": 1.810, "98": 1.980, "D": 1.960}},
-        {"brand": "BP", "name": "BP Funchal Zona Velha", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Estrada Monumental", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Ribeira Brava", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Ponta do Sol", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Calheta", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Santana", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Machico", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Santa Cruz", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "BP", "name": "BP Caniço", "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
-        {"brand": "REPSOL", "name": "Repsol Funchal Input", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Estrada Monumental", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Gaula", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Machico", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Santa Cruz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Santana", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Seixal", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Porto Moniz", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Ribeira Brava", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
-        {"brand": "REPSOL", "name": "Repsol Ponta do Sol", "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}}
+        # FUNCHAL E ARREDORES
+        {"brand": "GALP", "name": "Galp Funchal Centro", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp São Martinho", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Estrada Monumental", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Monte", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Imaculado Coração", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "BP", "name": "BP Funchal Zona Velha", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "BP", "name": "BP Estrada Monumental", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "REPSOL", "name": "Repsol Funchal Input", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "REPSOL", "name": "Repsol Estrada Monumental", "fuels": {"95": p95, "98": p98, "D": pd}},
+        
+        # CÂMARA DE LOBOS E ESTREITO
+        {"brand": "GALP", "name": "Galp Câmara de Lobos", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Estreito de Câmara de Lobos", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Covão", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "BP", "name": "BP Câmara de Lobos", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "REPSOL", "name": "Repsol Câmara de Lobos", "fuels": {"95": p95, "98": p98, "D": pd}},
+
+        # RIBEIRA BRAVA, PONTA DO SOL E CALHETA
+        {"brand": "GALP", "name": "Galp Ribeira Brava", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Campanário", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Ponta do Sol", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Calheta", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Paul do Mar", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Jardim do Mar", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Fajã da Ovelha", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Prazeres", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "BP", "name": "BP Ribeira Brava", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "BP", "name": "BP Ponta do Sol", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "BP", "name": "BP Calheta", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "REPSOL", "name": "Repsol Ribeira Brava", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "REPSOL", "name": "Repsol Ponta do Sol", "fuels": {"95": p95, "98": p98, "D": pd}},
+
+        # MACHICO, SANTA CRUZ E CANIÇO
+        {"brand": "GALP", "name": "Galp Machico", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Caniçal", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Santa Cruz", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Camacha", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Santo da Serra", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Gaula", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Caniço", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "BP", "name": "BP Machico", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "BP", "name": "BP Santa Cruz", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "BP", "name": "BP Caniço", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "REPSOL", "name": "Repsol Machico", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "REPSOL", "name": "Repsol Santa Cruz", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "REPSOL", "name": "Repsol Gaula", "fuels": {"95": p95, "98": p98, "D": pd}},
+
+        # SANTANA, SÃO VICENTE E PORTO MONIZ
+        {"brand": "GALP", "name": "Galp Santana", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Seixal", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Porto Moniz", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Achadas da Cruz", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Boaventura", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "BP", "name": "BP Santana", "fuels": {"95": bp95, "98": bp98, "D": bpd}},
+        {"brand": "REPSOL", "name": "Repsol Santana", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "REPSOL", "name": "Repsol Seixal", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "REPSOL", "name": "Repsol Porto Moniz", "fuels": {"95": p95, "98": p98, "D": pd}},
+
+        # CURRAL DAS FREIRAS E INTERIOR
+        {"brand": "GALP", "name": "Galp Curral das Freiras", "fuels": {"95": p95, "98": p98, "D": pd}},
+        {"brand": "GALP", "name": "Galp Encumeada", "fuels": {"95": p95, "98": p98, "D": pd}},
+
+        # PORTO SANTO
+        {"brand": "GALP", "name": "Galp Porto Santo", "fuels": {"95": ps95, "98": ps98, "D": psd}},
+        {"brand": "BP", "name": "BP Porto Santo", "fuels": {"95": ps95, "98": ps98, "D": psd}},
+        {"brand": "REPSOL", "name": "Repsol Porto Santo", "fuels": {"95": ps95, "98": ps98, "D": psd}}
     ]
 
 def get_countdown():
@@ -135,20 +168,20 @@ html_content = f"""
         .nav-tab {{ background: transparent; border: none; color: #64748b; font-size: 0.95rem; font-weight: 600; padding: 8px 16px; cursor: pointer; border-radius: 6px; }}
         .nav-tab.active {{ background-color: #1e293b; color: #38bdf8; }}
         
-        /* Lista de Postos */
-        .stations-container {{ background: #1e293b; border-radius: 12px; border: 1px solid #334155; overflow: hidden; }}
+        /* Lista de Postos Otimizada */
+        .stations-container {{ background: #1e293b; border-radius: 12px; border: 1px solid #334155; overflow: hidden; max-height: 70vh; overflow-y: auto; }}
         .station-row {{ display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid #334155; transition: background 0.2s; }}
         .station-row:last-child {{ border-bottom: none; }}
         .station-row:hover {{ background: #253045; }}
         
-        .s-info {{ flex: 1; }}
-        .s-brand {{ font-weight: 800; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }}
-        .s-name {{ color: #cbd5e1; font-size: 0.95rem; font-weight: 500; }}
+        .s-info {{ flex: 1; min-width: 0; }}
+        .s-brand {{ font-weight: 800; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }}
+        .s-name {{ color: #cbd5e1; font-size: 0.95rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
         
-        .s-prices {{ display: flex; gap: 15px; text-align: right; }}
-        .p-item {{ display: flex; flex-direction: column; align-items: flex-end; }}
-        .p-label {{ font-size: 0.65rem; color: #64748b; text-transform: uppercase; margin-bottom: 2px; }}
-        .p-val {{ font-size: 1.1rem; font-weight: 700; color: #38bdf8; }}
+        .s-prices {{ display: flex; gap: 12px; text-align: right; flex-shrink: 0; margin-left: 15px; }}
+        .p-item {{ display: flex; flex-direction: column; align-items: flex-end; min-width: 50px; }}
+        .p-label {{ font-size: 0.6rem; color: #64748b; text-transform: uppercase; margin-bottom: 2px; font-weight: 700; }}
+        .p-val {{ font-size: 1.05rem; font-weight: 700; color: #38bdf8; }}
         
         .filters {{ display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }}
         .filter-btn {{ background: #0f172a; border: 1px solid #334155; color: #94a3b8; padding: 8px 16px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; font-weight: 600; }}
@@ -289,10 +322,10 @@ html_content = f"""
         </div>
     </div>
 
-    <!-- TAB POSTOS (LISTA PURA) -->
+    <!-- TAB POSTOS (LISTA EXAUSTIVA) -->
     <div id="tab-stations" class="tab-content">
         <div class="filters">
-            <button class="filter-btn active" onclick="filterStations('ALL')">Todos</button>
+            <button class="filter-btn active" onclick="filterStations('ALL')">Todos ({len(stations)})</button>
             <button class="filter-btn" onclick="filterStations('GALP')">Galp</button>
             <button class="filter-btn" onclick="filterStations('BP')">BP</button>
             <button class="filter-btn" onclick="filterStations('REPSOL')">Repsol</button>
@@ -352,7 +385,7 @@ html_content = f"""
         slider.addEventListener('input', updateCost);
         tabs.forEach(tab => {{ tab.addEventListener('click', () => {{ tabs.forEach(t => t.classList.remove('active')); tab.classList.add('active'); currentPrice = parseFloat(tab.dataset.price); fuelTypeDisplay.innerText = (tab.dataset.key.includes('Add') || tab.dataset.key === 'Unleaded 98') ? (currentLang==='pt'?'NACIONAL':'NATIONAL') : 'MADEIRA'; updateCost(); }}); }});
 
-        // Lista de Postos
+        // Lista de Postos Exaustiva
         function getBrandColor(brand) {{ return brand === 'GALP' ? '#eab308' : brand === 'BP' ? '#2563eb' : '#ef4444'; }}
         
         function renderStations(filter) {{
@@ -360,6 +393,10 @@ html_content = f"""
             listEl.innerHTML = '';
             const filtered = filter === 'ALL' ? APP_DATA.stations : APP_DATA.stations.filter(s => s.brand === filter);
             
+            // Atualizar contador no botão "Todos"
+            const allBtn = document.querySelector('.filter-btn[onclick*="ALL"]');
+            if(allBtn) allBtn.innerText = 'Todos (' + filtered.length + ')';
+
             filtered.forEach(s => {{
                 const row = document.createElement('div');
                 row.className = 'station-row';
