@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 st.set_page_config(page_title="Combustíveis Madeira", layout="wide", page_icon="⛽")
 
-# --- LÓGICA DE DADOS E PROXY ---
+# --- LÓGICA DE DADOS ---
 def get_joram_prices():
     fallback = {'Unleaded 95': 1.769, 'Road Diesel': 1.919, 'Marked Diesel': 1.472}
     try:
@@ -20,45 +20,30 @@ def get_joram_prices():
 def get_market_prices():
     return {'Unleaded 95 Add': 1.829, 'Unleaded 98': 1.929, 'Diesel Add': 1.979}
 
-def fetch_real_stations():
-    """Proxy para buscar dados reais da API combustiveis.pt"""
+def fetch_stations():
+    """Proxy para buscar dados reais ou usar cache/mock"""
     url = "https://www.combustiveis.pt/api/stations"
     try:
-        resp = requests.get(url, timeout=10)
+        resp = requests.get(url, timeout=8)
         if resp.status_code == 200:
             all_stations = resp.json()
-            # Filtrar apenas Madeira (distrito 30) e Porto Santo, e marcas específicas
-            filtered = [
-                s for s in all_stations 
-                if s.get('district_id') == 30 and s.get('brand') in ['GALP', 'BP', 'REPSOL']
-            ]
-            # Normalizar estrutura para o mapa
-            clean_stations = []
+            # Filtrar Madeira (distrito 30) e marcas específicas
+            filtered = [s for s in all_stations if s.get('district_id') == 30 and s.get('brand') in ['GALP', 'BP', 'REPSOL']]
+            clean = []
             for s in filtered:
                 fuels = {f['fuel']: f['price'] for f in s.get('fuels', [])}
-                clean_stations.append({
-                    "brand": s['brand'],
-                    "name": s['name'],
-                    "lat": float(s['latitude']),
-                    "lng": float(s['longitude']),
-                    "fuels": {
-                        "95": fuels.get('Gasolina 95', 0),
-                        "98": fuels.get('Gasolina 98', 0),
-                        "D": fuels.get('Gasóleo', 0)
-                    }
+                clean.append({
+                    "brand": s['brand'], "name": s['name'],
+                    "lat": float(s['latitude']), "lng": float(s['longitude']),
+                    "fuels": {"95": fuels.get('Gasolina 95', 0), "98": fuels.get('Gasolina 98', 0), "D": fuels.get('Gasóleo', 0)}
                 })
-            
-            # Guardar cache local
-            with open('stations.json', 'w') as f:
-                json.dump(clean_stations, f)
-            return clean_stations
+            with open('stations.json', 'w') as f: json.dump(clean, f)
+            return clean
     except Exception: pass
     
-    # Fallback se API falhar ou não houver stations.json
     if os.path.exists('stations.json'):
         with open('stations.json', 'r') as f: return json.load(f)
         
-    # Dados mockados de segurança
     return [
         {"brand": "GALP", "name": "Galp Funchal Centro", "lat": 32.6496, "lng": -16.9078, "fuels": {"95": 1.769, "98": 1.929, "D": 1.919}},
         {"brand": "BP", "name": "BP Ribeira Brava", "lat": 32.6652, "lng": -17.0456, "fuels": {"95": 1.775, "98": 1.935, "D": 1.925}},
@@ -78,9 +63,18 @@ def get_countdown():
 joram = get_joram_prices()
 market = get_market_prices()
 cd = get_countdown()
-stations = fetch_real_stations()
+stations = fetch_stations()
 
-# --- INTERFACE HTML COM MAPA REAL ---
+# Injetar dados em variáveis JS seguras (evita conflitos de chavetas)
+js_data = f"""
+const APP_DATA = {{
+    joram: {json.dumps(joram)},
+    market: {json.dumps(market)},
+    stations: {json.dumps(stations)},
+    countdown: {json.dumps(cd)}
+}};
+"""
+
 html_content = f"""
 <!DOCTYPE html>
 <html lang="pt">
@@ -121,7 +115,6 @@ html_content = f"""
         .tab-content {{ display: none; }}
         .tab-content.active {{ display: block; }}
         
-        /* Reuse styles from previous version for Prices tab */
         .top-section {{ display: flex; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; }}
         .status-banner {{ flex: 1; background-color: #1e293b; border-left: 4px solid #eab308; padding: 20px; border-radius: 8px; min-width: 280px; }}
         .tag-awaiting {{ background-color: #422006; color: #fbbf24; padding: 4px 10px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; display: inline-block; margin-bottom: 10px; }}
@@ -267,6 +260,9 @@ html_content = f"""
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
+        // Dados injetados pelo Python
+        {js_data}
+
         const translations = {{
             pt: {{ title: "Combustíveis Madeira", subtitle: "Preços Máximos Oficiais JORAM • Região Autónoma da Madeira",
                   download: "Instalar App", awaiting_tag: "● A AGUARDAR JORAM DE SEXTA", new_prices_msg: "Novos preços entram em vigor segunda-feira às 00:00",
@@ -311,15 +307,16 @@ html_content = f"""
         const costDisplay = document.getElementById('cost-today');
         const fuelTypeDisplay = document.getElementById('sim-fuel-type');
         const tabs = document.querySelectorAll('#fuel-tabs .tab');
-        let currentPrice = {joram['Unleaded 95']};
+        let currentPrice = APP_DATA.joram['Unleaded 95'];
         function updateCost() {{ const val = slider.value; display.innerText = val + ' L'; costDisplay.innerText = '€' + (val * currentPrice).toFixed(2); }}
         slider.addEventListener('input', updateCost);
         tabs.forEach(tab => {{ tab.addEventListener('click', () => {{ tabs.forEach(t => t.classList.remove('active')); tab.classList.add('active'); currentPrice = parseFloat(tab.dataset.price); fuelTypeDisplay.innerText = (tab.dataset.key.includes('Add') || tab.dataset.key === 'Unleaded 98') ? (currentLang==='pt'?'NACIONAL':'NATIONAL') : 'MADEIRA'; updateCost(); }}); }});
 
         // Mapa Leaflet
-        const stationsData = {json.dumps(stations)};
         let map, markersLayer;
         window.mapInitialized = false;
+
+        function getBrandColor(brand) {{ return brand === 'GALP' ? '#eab308' : brand === 'BP' ? '#2563eb' : '#ef4444'; }}
 
         function initMap() {{
             if(window.mapInitialized) return;
@@ -329,23 +326,25 @@ html_content = f"""
             renderStations('ALL');
             window.mapInitialized = true;
         }}
-
-        function getBrandColor(brand) {{ return brand === 'GALP' ? '#eab308' : brand === 'BP' ? '#2563eb' : '#ef4444'; }}
         
         function renderStations(filter) {{
             markersLayer.clearLayers();
             const listEl = document.getElementById('station-list');
             listEl.innerHTML = '';
-            const filtered = filter === 'ALL' ? stationsData : stationsData.filter(s => s.brand === filter);
+            const filtered = filter === 'ALL' ? APP_DATA.stations : APP_DATA.stations.filter(s => s.brand === filter);
             
             filtered.forEach(s => {{
-                const marker = L.marker([s.lat, s.lng], {{ icon: L.divIcon({{ className: 'custom-marker', html: `<div style="background:${getBrandColor(s.brand)};width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 4px rgba(0,0,0,0.5);"></div>`, iconSize: [14,14] }}) }});
-                marker.bindPopup(`<b>${s.name}</b><br><span style="color:${getBrandColor(s.brand)}">${s.brand}</span><br>95: €${s.fuels['95']} | 98: €${s.fuels['98']} | D: €${s.fuels['D']}`);
+                // Usar concatenação de string em vez de template literal para evitar conflito com Python f-string
+                const markerHtml = '<div style="background:' + getBrandColor(s.brand) + ';width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 2px 4px rgba(0,0,0,0.5);"></div>';
+                const marker = L.marker([s.lat, s.lng], {{ icon: L.divIcon({{ className: 'custom-marker', html: markerHtml, iconSize: [14,14] }}) }});
+                
+                const popupContent = '<b>' + s.name + '</b><br><span style="color:' + getBrandColor(s.brand) + '">' + s.brand + '</span><br>95: €' + s.fuels['95'] + ' | 98: €' + s.fuels['98'] + ' | D: €' + s.fuels['D'];
+                marker.bindPopup(popupContent);
                 markersLayer.addLayer(marker);
                 
                 const item = document.createElement('div');
                 item.className = 'station-item';
-                item.innerHTML = `<div><div class="s-brand" style="color:${getBrandColor(s.brand)}">${s.brand}</div><div class="s-name">${s.name}</div></div><div class="s-price">95: €${s.fuels['95']}</div>`;
+                item.innerHTML = '<div><div class="s-brand" style="color:' + getBrandColor(s.brand) + '">' + s.brand + '</div><div class="s-name">' + s.name + '</div></div><div class="s-price">95: €' + s.fuels['95'] + '</div>';
                 item.onclick = () => {{ map.setView([s.lat, s.lng], 15); marker.openPopup(); }};
                 listEl.appendChild(item);
             }});
